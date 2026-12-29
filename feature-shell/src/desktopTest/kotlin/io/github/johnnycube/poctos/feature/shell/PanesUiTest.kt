@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -139,6 +142,75 @@ class PanesUiTest {
             val top = onNodeWithTag(LIST).fetchSemanticsNode().boundsInRoot.top
             assertTrue(top >= 90, "$next: $top")
         }
+    }
+
+    /**
+     * The bar at the bottom of the window, a taskbar for one, covers neither pane: with the dock the dock keeps clear of it,
+     * with the rail the panes do. The panes end higher by the bar and by no more, so it is not counted twice, also below the
+     * band of the demo cluster.
+     */
+    @Test
+    fun thePanesEndAboveTheBarInEveryLayout() {
+        for (state in listOf(withMachine, ShellSamples.demoMachine)) {
+            for (short in listOf(false, true)) {
+                for (layout in LayoutClass.entries) thePanesEndAboveTheBar(state, layout, short)
+            }
+        }
+    }
+
+    private fun thePanesEndAboveTheBar(state: ShellState, layout: LayoutClass, short: Boolean) =
+        runDesktopComposeUiTest(width = 1280, height = if (short) 400 else 800) {
+            var bar by mutableStateOf(0)
+            var keyboard by mutableStateOf(0)
+            setContent {
+                PoctosTheme {
+                    FakeInsets(bar = bar, keyboard = keyboard) {
+                        CompositionLocalProvider(LocalShortWindow provides short) {
+                            ProvideLayoutClass(layout) { ShellScreen(state, onIntent = {}, routeContent = routeContent) }
+                        }
+                    }
+                }
+            }
+            fun bottoms(): List<Float> {
+                waitForIdle()
+                return listOf(ShellTags.PRIMARY_PANE, ShellTags.SECONDARY_PANE)
+                    .flatMap { onAllNodesWithTag(it).fetchSemanticsNodes() }
+                    .map { it.boundsInRoot.bottom }
+            }
+            val demo = state.bar.cluster?.demo == true
+            val where = "$layout, short: $short, demo: $demo"
+            onAllNodesWithTag(ShellTags.DEMO_BAND).assertCountEquals(if (demo && !short) 1 else 0)
+            val without = bottoms()
+            assertEquals(if (short || layout == LayoutClass.COMPACT) 1 else 2, without.size, where)
+            bar = BAR
+            assertEquals(without.map { it - BAR }, bottoms(), where)
+            // The keyboard does not move their lower edge; in a low window they are laid out anew for it.
+            keyboard = 200
+            assertEquals(without.map { it - BAR }, bottoms(), "$where, typing")
+        }
+
+    /** The keyboard covers the bar: a sheet in a pane ends at the keyboard's upper edge, not higher by the bar. */
+    @Test
+    fun aSheetInAPaneStandsOnTheBarOrOnTheKeyboard() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        var keyboard by mutableStateOf(0)
+        setContent {
+            PoctosTheme {
+                FakeInsets(bar = BAR, keyboard = keyboard) {
+                    ProvideLayoutClass(LayoutClass.EXPANDED) {
+                        ShellScreen(withMachine, onIntent = {}) { route ->
+                            if (route is Route.Machine) {
+                                Overlay("Sheet", OverlayPlacement.BOTTOM_SHEET, onDismiss = {}, Modifier.testTag(SHEET)) { Text(SHEET) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun bottom() = onNodeWithTag(SHEET).fetchSemanticsNode().boundsInRoot.bottom
+        assertEquals(800f - BAR, bottom())
+        keyboard = 300
+        waitForIdle()
+        assertEquals(500f, bottom())
     }
 
     /** A machine opened from the list starts at its top; coming back to it from what it opened finds the place it was left at. */
@@ -317,5 +389,6 @@ class PanesUiTest {
         const val LOG = "stand-in-log"
         const val PLACEHOLDER = "stand-in-placeholder"
         const val SHEET = "in the sheet"
+        const val BAR = 56
     }
 }

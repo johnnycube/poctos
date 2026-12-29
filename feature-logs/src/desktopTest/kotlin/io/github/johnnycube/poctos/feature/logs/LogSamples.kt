@@ -16,7 +16,7 @@ object LogSamples {
     val kubeletRoute = Route.Logs.of(worker, LogSource.Service("kubelet"))
     val kernelRoute = Route.Logs.of(worker, LogSource.Kernel)
 
-    private fun rows(lines: List<String>, from: Long = 0): List<LogRow> =
+    fun rows(lines: List<String>, from: Long = 0): List<LogRow> =
         lines.mapIndexed { index, text -> LogRow.Line(from + index, LogLine(text)) }
 
     val kubelet = LogsState(

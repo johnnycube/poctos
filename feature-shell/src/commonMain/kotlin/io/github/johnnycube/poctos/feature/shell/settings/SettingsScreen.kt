@@ -44,6 +44,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.settings_title
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -80,7 +81,7 @@ fun SettingsScreen(state: SettingsState, onIntent: (SettingsIntent) -> Unit, mod
                 .fillMaxSize()
                 .testTag(SettingsTags.SCREEN)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = listEndRoom(least = 24.dp)),
         ) {
             Title(stringResource(Res.string.settings_title), { onIntent(SettingsIntent.Back) }, SettingsTags.BACK)
             Text(

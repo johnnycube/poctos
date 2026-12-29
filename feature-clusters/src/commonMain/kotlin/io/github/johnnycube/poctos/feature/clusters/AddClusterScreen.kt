@@ -150,6 +150,7 @@ import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
@@ -219,7 +220,8 @@ fun AddClusterScreen(
                     .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
                     .fillMaxWidth()
                     .verticalScroll(scroll)
-                    .padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
+                    .padding(horizontal = Dimensions.ScreenInset)
+                    .padding(top = 12.dp, bottom = listEndRoom(least = 12.dp)),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 StepTitle(state.step) { onIntent(AddClusterIntent.StepBack) }

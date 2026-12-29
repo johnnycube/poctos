@@ -109,6 +109,8 @@ import io.github.johnnycube.poctos.ui.keys.rememberLeaving
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.aboveKeyboard
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.spoken.spokenAmount
@@ -276,7 +278,8 @@ fun MachineScreen(
                 )
             },
         ) {
-            Box(Modifier.fillMaxSize()) {
+            // Beside a log the keyboard that the log's filter opens lies over this pane too.
+            Box(Modifier.fillMaxSize().aboveKeyboard()) {
                 AnnouncerHost(announcer)
                 val failure = state.failure
                 val detail = state.detail
@@ -357,7 +360,7 @@ internal fun machineHasTwoColumns(width: Dp, fontScale: Float): Boolean = width 
 
 @Composable
 private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp), content = content)
+    Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = listEndRoom(least = 24.dp)), content = content)
 }
 
 @Composable

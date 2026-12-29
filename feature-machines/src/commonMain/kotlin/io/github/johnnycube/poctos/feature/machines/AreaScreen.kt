@@ -109,6 +109,7 @@ import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.spoken.spokenAmount
@@ -308,7 +309,7 @@ private fun AreaList(state: LazyListState, modifier: Modifier, tag: String = Are
         // Nothing in it to press but a Retry, so the keyboard scrolls the list itself.
         modifier.fillMaxHeight().testTag(tag).readByKeys(state),
         state = state,
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = listEndRoom(least = 24.dp)),
         content = content,
     )
 }

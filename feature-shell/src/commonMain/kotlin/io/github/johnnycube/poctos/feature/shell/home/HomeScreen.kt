@@ -112,6 +112,7 @@ import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
@@ -127,6 +128,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 object HomeTags {
+    const val LIST = "home-list"
     const val IMPORT = "home-import"
     const val DEMO = "home-demo"
     const val DEMO_FAILED = "home-demo-failed"
@@ -303,7 +305,11 @@ private fun ClusterList(
         if (key == HomeTags.SETTINGS || key == HomeTags.ABOUT) return@PlacesInList clusters.size + 1
         clusters.indexOfFirst { it.badge.id.value == key || removeKey(it) == key }.takeIf { it >= 0 }?.plus(1)
     }
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(HomeTags.LIST),
+        state = listState,
+        contentPadding = PaddingValues(bottom = listEndRoom(least = 16.dp)),
+    ) {
         item(key = TITLE_KEY) {
             TitleWithActions(
                 title = {

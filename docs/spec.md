@@ -878,7 +878,14 @@ A window with less height than 320 dp times the font scale is short (`LocalShort
 large text. It shows one pane, has the rail instead of the dock, the title and the controls of a screen scroll away with its
 content (`ScrollAwayHeader`; in a log a button brings them back), and a sheet takes the whole height. The chrome and the
 panes keep clear of the camera hole, and so do the two questions over the whole window, "Remove cluster?" and "Start over?"
-(`Overlay`, `clear`), whose answers also stay above the navigation bar. A sheet stands above the on-screen keyboard. The button of a write is below the
+(`Overlay`, `clear`), whose answers also stay above the navigation bar. The panes end above that bar, or a taskbar,
+in every layout: with the dock the dock keeps clear of it, with the rail the panes do (`PanesUiTest`, `AboveTaskbarTest`). The
+last entry of a screen can always be scrolled into reach, as in pock8s. A log, the one screen with a field above its lines, ends above
+the on-screen keyboard (`aboveKeyboard`), and its newest line stays in view while it follows. The
+machine beside its log ends above that keyboard too. In an expanded window every list and
+scrolling text has 72 dp of room at its end (`listEndRoom`), none while the keyboard is open or where the window is lower than 480 dp:
+the taskbar that a swipe brings on a tablet floats over the app, and Android reports 32 dp of the 101 it draws. A
+sheet stands above the on-screen keyboard. The button of a write is below the
 field; only where little height is left and the width holds its whole label and a useful field does it stand beside it. While
 one types, the sheet scrolls so that the machine's name, what is typed and the button are in sight together, the last two
 first. On a phone held sideways the sheet opens at its title and what the write does, and ends at the field: **Keep running**

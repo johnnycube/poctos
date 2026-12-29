@@ -79,6 +79,7 @@ import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.keys.rememberFocusGiver
 import io.github.johnnycube.poctos.ui.layout.denseRow
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -182,8 +183,12 @@ internal fun LogList(
         if (kept != null && listState.shows(kept.key)) listState.requestScrollToItem(0)
         onDispose {}
     }
-    LaunchedEffect(following, state.rows.lastOrNull()?.key, end) {
-        if (following) listState.scrollToItem(end)
+    val room = listEndRoom(least = 8.dp)
+    LaunchedEffect(following, state.rows.lastOrNull()?.key, end, room) {
+        if (!following) return@LaunchedEffect
+        // Again when the height changes: a list keeps its first line then, and the keyboard would cover the newest ones. And when
+        // the room does: it comes back only once the keyboard is gone, and by then the height has stopped changing.
+        snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { listState.scrollToItem(end) }
     }
     val highlight = remember(state.filter) {
         state.filter.trim().takeIf { it.isNotEmpty() }?.let { Regex(Regex.escape(it), RegexOption.IGNORE_CASE) }
@@ -267,7 +272,7 @@ internal fun LogList(
                             )
                         }
                     }
-                    item(key = END_KEY) { Spacer(Modifier.height(8.dp)) }
+                    item(key = END_KEY) { Spacer(Modifier.height(room)) }
                 }
             }
         }

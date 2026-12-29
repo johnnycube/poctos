@@ -70,6 +70,7 @@ import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.hoverTint
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.rememberLeaving
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -107,7 +108,7 @@ fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Mo
                 .fillMaxSize()
                 .testTag(AboutTags.SCREEN)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = listEndRoom(least = 24.dp)),
         ) {
             Title(stringResource(Res.string.about_title), { onIntent(AboutIntent.Back) }, AboutTags.BACK)
             // One stop for a screen reader: the name with its version.

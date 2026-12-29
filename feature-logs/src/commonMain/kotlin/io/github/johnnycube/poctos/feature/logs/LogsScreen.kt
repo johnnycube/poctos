@@ -112,6 +112,7 @@ import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.aboveKeyboard
 import io.github.johnnycube.poctos.ui.spoken.Announcer
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
@@ -248,7 +249,8 @@ fun LogsScreen(
                 if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
             },
         ) {
-            Box(Modifier.fillMaxSize()) {
+            // Not the header, which holds the field that is typed in.
+            Box(Modifier.fillMaxSize().aboveKeyboard()) {
                 AnnouncerHost(announcer)
                 when (state.content) {
                     LogsContent.LINES -> LogList(state, onIntent, wrap, listState, place)

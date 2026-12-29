@@ -123,6 +123,7 @@ import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
@@ -412,10 +413,11 @@ private fun MemberList(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The empty state stands in the middle of the list, as pock8s's does; below notices it follows them.
         val emptyHeight = if (notices) 0.dp else maxHeight - ListBottomPadding
+        val room = if (notices || state.rows.isNotEmpty()) listEndRoom(least = ListBottomPadding) else ListBottomPadding
         LazyColumn(
             Modifier.fillMaxSize().testTag(MembersTags.LIST),
             state = listState,
-            contentPadding = PaddingValues(bottom = ListBottomPadding),
+            contentPadding = PaddingValues(bottom = room),
         ) {
             state.failure?.let { failure ->
                 item(key = "failure") {

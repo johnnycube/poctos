@@ -63,6 +63,9 @@ private val ShortWindowHeight: Dp = 320.dp
 
 fun isShortWindow(height: Dp, fontScale: Float): Boolean = height < ShortWindowHeight * fontScale.coerceAtLeast(1f)
 
+/** Every phone held sideways is lower, no tablet is. */
+val LowWindow: Dp = 480.dp
+
 /**
  * Measures the space the app window gives the content and provides the matching [LayoutClass], and whether the window
  * is short ([LocalShortWindow]). Placed once at the root of the app, so split screen and freeform resizing reclassify on

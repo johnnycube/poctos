@@ -58,6 +58,7 @@ import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.keys.rememberLeaving
 import io.github.johnnycube.poctos.ui.keys.screenTitle
+import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -97,7 +98,7 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
             state = listState,
-            contentPadding = PaddingValues(bottom = 16.dp),
+            contentPadding = PaddingValues(bottom = listEndRoom(least = 16.dp)),
         ) {
             item(key = "title") { Title(stringResource(Res.string.licences_title), { onIntent(LicencesIntent.Back) }, LicencesTags.BACK) }
             when (val list = state.list) {
@@ -230,7 +231,7 @@ fun LicenceTextScreen(state: LicenceTextState, onIntent: (LicenceTextIntent) -> 
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.TEXT_LIST).readByKeys(listState),
             state = listState,
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = listEndRoom(least = 24.dp)),
         ) {
             when (state) {
                 LicenceTextState.Loading -> {

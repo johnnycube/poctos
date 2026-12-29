@@ -61,6 +61,7 @@ import io.github.johnnycube.poctos.ui.keys.silentWhile
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
+import io.github.johnnycube.poctos.ui.layout.LowWindow
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -145,11 +146,12 @@ fun ShellScreen(
                     val beside = if (rail) WindowInsetsSides.End else WindowInsetsSides.Horizontal + WindowInsetsSides.Top
                     DemoBand(clear.only(beside), Modifier.testTag(ShellTags.DEMO_BAND).then(chrome))
                 }
+                // With the dock the dock keeps clear of the bar at the bottom; with the rail nothing stands below the panes.
                 val edges = when {
                     !rail && band -> WindowInsetsSides.Horizontal
                     !rail -> WindowInsetsSides.Horizontal + WindowInsetsSides.Top
-                    typing -> WindowInsetsSides.End + WindowInsetsSides.Top
-                    else -> WindowInsetsSides.End
+                    typing -> WindowInsetsSides.End + WindowInsetsSides.Vertical
+                    else -> WindowInsetsSides.End + WindowInsetsSides.Bottom
                 }
                 PaneArea(
                     state,
@@ -198,9 +200,6 @@ private fun rememberTypingInLittleHeight(): Boolean {
     val open by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     return low && open
 }
-
-/** Every phone held sideways, no tablet. */
-private val LowWindow = 480.dp
 
 /**
  * The open screens by name, the top one last. Home is always the first: every other root goes back to it, so it keeps
