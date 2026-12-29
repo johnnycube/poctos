@@ -21,6 +21,8 @@ Options:
   --only MODULE  github or play alone
   --tag          before the check: looks at the commit, asks, then makes the signed tag and pushes it, which starts the build on GitHub
   --track NAME   the track of Google Play that gets the bundle, as a draft; internal without it. production asks once more
+  --production   with publish or --publish: the bundle is no draft but a full release on the track production. Google reviews it and then shows
+                 it to everybody, with no click in the Play Console. It asks once, and needs the service account
   --by-hand      the bundle is uploaded in the Play Console, also where there is a service account
   --local        takes the keys that POCTOS_RELEASE_KEYSTORE and POCTOS_PLAY_UPLOAD_KEYSTORE name on this computer, not those in OpenBao;
                  the upload is then by hand
@@ -50,7 +52,7 @@ wrong_usage() {
   stop "$1"
 }
 
-STAGE='' TAG='' PUBLISH='' ONLY='' MAKE_TAG='' TRACK=internal BY_HAND='' LOCAL='' DISK='' LISTING='' HEAD_ONLY=''
+STAGE='' TAG='' PUBLISH='' ONLY='' MAKE_TAG='' TRACK='' PRODUCTION='' BY_HAND='' LOCAL='' DISK='' LISTING='' HEAD_ONLY=''
 while (($#)); do
   case "$1" in
     check | sign | publish)
@@ -69,6 +71,7 @@ while (($#)); do
       [[ "$TRACK" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || wrong_usage "--track takes the name of a track."
       shift
       ;;
+    --production) PRODUCTION=yes ;;
     --by-hand) BY_HAND=yes ;;
     --local) LOCAL=yes ;;
     --allow-disk) DISK=yes ;;
@@ -90,6 +93,13 @@ done
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "A version looks like v1.2.3."
 [[ -z "$STAGE" || -z "$PUBLISH$MAKE_TAG" ]] || wrong_usage "--publish and --tag go without a stage."
 [[ -z "$HEAD_ONLY" || -z "$STAGE$PUBLISH$MAKE_TAG$ONLY" ]] || wrong_usage "--head goes alone."
+if [[ -n "$PRODUCTION" ]]; then
+  [[ -z "$TRACK$BY_HAND$LOCAL$LISTING" && "$ONLY" != github ]] ||
+    wrong_usage "--production goes without --track, --by-hand, --local, --listing and --only github."
+  [[ "$STAGE" == publish || -n "$PUBLISH" ]] || wrong_usage "--production goes with publish or --publish."
+  TRACK=production
+fi
+TRACK="${TRACK:-internal}"
 if [[ -n "$LISTING" ]]; then
   [[ -z "$MAKE_TAG$ONLY$BY_HAND$LOCAL$HEAD_ONLY" && (-z "$STAGE" || "$STAGE" == publish) ]] ||
     wrong_usage "--listing goes alone or with publish, --track and --allow-disk."
@@ -98,7 +108,7 @@ fi
 
 cd -- "$ROOT"
 if play_missing; then
-  [[ "$ONLY" != play && -z "$HEAD_ONLY" ]] || stop "$PLAY_MISSING"
+  [[ "$ONLY" != play && -z "$HEAD_ONLY$PRODUCTION" ]] || stop "$PLAY_MISSING"
   printf 'Google Play is left out: %s\n' "$PLAY_MISSING"
   ONLY=github
 fi

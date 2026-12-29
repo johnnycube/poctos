@@ -277,7 +277,75 @@ class ReleaseScriptTest(ScriptFixture):
             self.assert_stops("Nothing was published", "publish", "v1.0.0", "--track", track, answer="y\n")
         self.assertEqual([], self.lines("fastlane.txt"))
         self.release("publish", "v1.0.0", "--track", "production", answer="yes\n")
-        self.assertIn("production", self.lines("fastlane.txt")[1]["command"])
+        supply = self.lines("fastlane.txt")[1]
+        self.assertIn("production", supply["command"])
+        self.assertEqual("draft", self.options(supply)["--release_status"])
+        self.assertIn("as a draft, track production", (self.repo / BUNDLE).with_name("uploaded").read_text(encoding="utf-8"))
+
+    def test_a_full_release_on_production(self):
+        self.add_account()
+        self.release("sign", "v1.0.0")
+        for answer in ("", "y\n", "no\n"):
+            said = self.assert_stops("STOPPED: Nothing was published.", "publish", "v1.0.0", "--production", answer=answer)
+            self.assertIn("This is no draft: the bundle goes to production as a full release. Google reviews it, and after the review shows it to "
+                          "everybody without another click, unless managed publishing is on in the Play Console. Type yes: ", said)
+        self.assertEqual([], self.lines("fastlane.txt"))
+        self.assertFalse((self.repo / BUNDLE).with_name("uploaded").exists())
+        self.assert_public(False)
+
+        said = self.release("publish", "v1.0.0", "--production", answer="yes\n")
+        self.assertEqual(1, said.count("Type yes: "))
+        self.assertLess(said.index("as a full release on the track production"), said.index("== GitHub"))
+        self.assertNotIn("as a draft", said)
+        self.assert_public()
+        _, supply = self.lines("fastlane.txt")
+        options = self.options(supply)
+        account = options.pop("--json_key")
+        self.assertEqual({
+            "--package_name": base.sign.APPLICATION, "--track": "production", "--sync_image_upload": "true",
+            "--metadata_path": str(self.repo / "build/play/v1.0.0/listing/fastlane/metadata/android"), "--aab": str(self.repo / BUNDLE),
+            "--version_name": "1.0.0", "--release_status": "completed"}, options)
+        self.assertTrue(account.endswith("/account.json"))
+        self.assertEqual(["account.json"], list(supply["secrets"]))
+        # Once more asks nothing, sends nothing, and has nothing to say about a promotion.
+        said = self.release("publish", "v1.0.0", "--production")
+        self.assertIn("Uploaded before: as a full release, track production", said)
+        self.assertNotIn("changed nothing", said)
+        self.assertEqual(2, len(self.lines("fastlane.txt")))
+
+    def test_a_full_release_in_one_go(self):
+        self.add_account()
+        (self.folder / "refuse").touch()
+        self.assert_stops("The upload failed", "v1.0.0", "--publish", "--production", answer="yes\n")
+        self.assertFalse((self.repo / BUNDLE).with_name("uploaded").exists())
+        self.assert_public(False)
+        (self.folder / "refuse").unlink()
+        self.release("v1.0.0", "--publish", "--production", "--only", "play", answer="yes\n")
+        self.assertEqual("completed", self.options(self.lines("fastlane.txt")[-1])["--release_status"])
+        self.assert_public(False)
+
+    def test_production_comes_too_late_for_a_bundle_that_is_there(self):
+        self.add_account()
+        self.release("sign", "v1.0.0")
+        self.release("publish", "v1.0.0", "--only", "play")
+        note = (self.repo / BUNDLE).with_name("uploaded")
+        kept = note.read_text(encoding="utf-8")
+        said = self.release("publish", "v1.0.0", "--production")
+        self.assertIn("Uploaded before: as a draft, track internal", said)
+        self.assertIn("--production changed nothing on Google Play", said)
+        self.assertIn("Promote release, Production", said)
+        self.assertNotIn("Type yes", said)
+        self.assertEqual(2, len(self.lines("fastlane.txt")))
+        self.assertEqual(kept, note.read_text(encoding="utf-8"))
+        self.assert_public()
+        # Without the flag nothing is said of it.
+        self.assertNotIn("--production", self.release("publish", "v1.0.0"))
+
+    def test_a_full_release_needs_the_service_account(self):
+        self.release("sign", "v1.0.0")
+        said = self.assert_stops("--production needs it. Nothing was published.", "publish", "v1.0.0", "--production", answer="yes\n")
+        self.assertNotIn("Type yes", said)
+        self.assert_public(False)
 
     def test_an_account_that_cannot_be_read_is_not_a_missing_one(self):
         self.release("sign", "v1.0.0")
@@ -451,6 +519,11 @@ class ReleaseScriptTest(ScriptFixture):
                                 (("sign", "v1.0.0", "--publish"), "go without a stage"), (("v1.0.0", "--head", "--publish"), "goes alone"),
                                 *(((*more, "v1.0.0", "--listing"), "--listing goes alone or with publish") for more in (
                                     ("--tag",), ("--only", "github"), ("--only", "play"), ("--by-hand",), ("--local",), ("sign",), ("check",))),
+                                *((("publish", "v1.0.0", "--production", *more), "--production goes without --track") for more in (
+                                    ("--track", "internal"), ("--track", "production"), ("--by-hand",), ("--local",), ("--listing",),
+                                    ("--only", "github"))),
+                                *(((*more, "--production"), "--production goes with publish") for more in (
+                                    ("v1.0.0",), ("check", "v1.0.0"), ("sign", "v1.0.0"), ("v1.0.0", "--head"))),
                                 (("v1.0.0", "--listing", "--head"), "--listing goes alone or with publish")):
             self.assert_stops(part, *arguments)
         self.assertIn("Stages:", self.release("--help"))
@@ -478,7 +551,7 @@ class NoPlayBundleTest(ScriptFixture):
 
     def test_the_play_half_alone_stops(self):
         for arguments in (("v1.0.0", "--only", "play"), ("publish", "v1.0.0", "--only", "play"), ("v1.0.0", "--head"),
-                          ("publish", "v1.0.0", "--listing")):
+                          ("publish", "v1.0.0", "--listing"), ("publish", "v1.0.0", "--production")):
             self.assert_stops("STOPPED: The bundle comes later.", *arguments)
         self.assertEqual([], self.lines("bao.txt"))
 

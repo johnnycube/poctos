@@ -19,7 +19,8 @@ had to be compared by hand, and the uploads were two procedures that could drift
 - The keys come from the maintainer's OpenBao when they are needed, one at a time, into a folder in memory that goes when the step ends.
   Publishing needs neither: the tools check what is signed already without a key.
 - The upload may be automatic. A service account of Google's sends the bundle and the listing with fastlane, as a draft, to a testing track
-  unless the maintainer names production and confirms it. Without a service account the script names the file and waits for the upload by hand.
+  unless the maintainer names production and confirms it. With `--production` it goes there as a full release
+  instead, after a question. Without a service account the script names the file and waits for the upload by hand.
 - fastlane is pinned with every gem by checksum (`scripts/fastlane`), and runs only once both signing keys are gone.
 - No workflow gets a key or the service account. That stays as it was.
 

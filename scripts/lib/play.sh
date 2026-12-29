@@ -45,14 +45,32 @@ play_ready() {
 }
 
 play_publish() {
-  if play_uploaded; then return 0; fi
-  if [[ -n "$BY_HAND$LOCAL" ]] || ! has_account; then
+  if play_uploaded; then
+    if [[ -n "$PRODUCTION" ]]; then play_promote_by_hand; fi
+    return 0
+  fi
+  if [[ -n "$PRODUCTION" ]]; then
+    has_account ||
+      stop "OpenBao has no service account for Google Play, and --production needs it. Nothing was published. Without --production the upload is by hand."
+    play_upload
+    play_note "as a full release, track $TRACK"
+  elif [[ -n "$BY_HAND$LOCAL" ]] || ! has_account; then
     play_upload_by_hand
     play_note "by hand"
   else
     play_upload
     play_note "as a draft, track $TRACK"
   fi
+}
+
+# --production came too late for this bundle, unless it is what sent it.
+play_promote_by_hand() {
+  if [[ "$(< "$(play_folder)/uploaded")" == *"  as a full release, "* ]]; then return 0; fi
+  cat << END
+--production changed nothing on Google Play: Google takes a bundle once, and this script moves none that is there.
+To bring it to everybody, open its release in the Play Console: on a testing track take Promote release, Production; a draft on
+production is only sent on.
+END
 }
 
 play_upload_by_hand() {
@@ -108,12 +126,22 @@ play_supply() {
 }
 
 play_upload() {
-  if [[ "${TRACK,,}" == production ]]; then
+  local status=draft
+  if [[ -n "$PRODUCTION" ]]; then
+    status=completed
+    confirm "This is no draft: the bundle goes to production as a full release. Google reviews it, and after the review shows it to everybody without \
+another click, unless managed publishing is on in the Play Console." || stop "Nothing was published."
+  elif [[ "${TRACK,,}" == production ]]; then
     confirm "The track is production, not a test. The bundle becomes a draft there." || stop "Nothing was published."
   fi
   play_unpack_listing
   play_supply "The upload failed, and nothing was published on GitHub (docs/RELEASING.md, \"If a step fails\")." \
-    --aab "$(play_bundle)" --version_name "${TAG#v}" --release_status draft
+    --aab "$(play_bundle)" --version_name "${TAG#v}" --release_status "$status"
+  if [[ -n "$PRODUCTION" ]]; then
+    printf 'Google Play has %s as a full release on the track %s. Everybody gets it once Google has reviewed it.\n' "$TAG" "$TRACK"
+    printf 'Look under Publishing overview in the Play Console: with managed publishing, or after Google rejected a change, it waits there for you.\n'
+    return 0
+  fi
   printf 'Google Play has %s as a draft on the track %s. Send it on its way in the Play Console.\n' "$TAG" "$TRACK"
 }
 
