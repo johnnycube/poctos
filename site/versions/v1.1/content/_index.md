@@ -108,7 +108,7 @@ rows:
   - state: notyet
     name: Tried on many devices
     text: >-
-      A signed release ran on one phone with Android 17, and 0.8.1 on a real tablet; most other checks ran on
+      Signed releases ran on one phone with Android 17 and on a real tablet; most other checks ran on
       emulators. Not tried yet: a reboot sent from a phone to a real machine.
     link: docs/not-yet/#what-was-tested-and-how
     linkText: What was tested, and how

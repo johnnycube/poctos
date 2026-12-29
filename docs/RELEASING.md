@@ -154,7 +154,8 @@ anything, or the service account, so these are what to guard.
 
 Google generated the app signing keys of poctos and keeps them. There are three. The certificates of the first two are those that the Play
 Console showed (**App integrity**, app signing). The third was found in the universal APK that Google built of 1.1.1. All three were read
-from that APK with `apksigner` on 29 December 2026. An install from Google Play carries these, and never the release key's:
+from that APK with `apksigner` on 29 December 2026. Google's build of 1.1.2 has the same three. An install
+from Google Play carries these, and never the release key's:
 
 | App signing certificate | Android that sees it | SHA-256 |
 | --- | --- | --- |
@@ -381,7 +382,7 @@ does not sign the tag of step 4 with the right key, and step 6 stops at its firs
    move it to production in the Play Console. After `--production` there is no draft: it goes to everybody once Google has reviewed it,
    so check it while the review runs, and look under Publishing overview whether it waits for you.
 
-**1.1.0 and 1.1.1 went this way.** No trial without a version is possible: `release.yml` and `scripts/release.sh` with its
+**1.1.0, 1.1.1 and 1.1.2 went this way.** No trial without a version is possible: `release.yml` and `scripts/release.sh` with its
 tools both refuse a prerelease tag, and the workflow refuses a branch. What to do if it does not work stands in "If a step fails". The case that costs a version is a fault in the workflow itself: it comes from the tag,
 so it cannot be repaired for that tag ("A new version in the place of a tag").
 
@@ -484,19 +485,19 @@ too: the last commit of `main` must be yours.
 
 #### A new version in the place of a tag
 
-A tag that led to no release stays where it is, and the next patch version takes its place: 1.1.1 with code 15, for example, if
-1.1.0 had led to none. Delete the draft if there is one. In one signed commit on `main`, beside the repair:
+A tag that led to no release stays where it is, and the next patch version takes its place, with the next code: 1.2.1
+for 1.2.0, for example. Delete the draft if there is one. In one signed commit on `main`, beside the repair:
 
-- `git mv docs/releases/v1.1.0.md docs/releases/v1.1.1.md`, and change the version in it. 1.1.0 was then never public, so its notes are those of
-  1.1.1, and a sentence says that there is no 1.1.0.
-- `git mv` the changelog for the stores to `15.txt`, and raise both numbers in `app-android/build.gradle.kts`.
-- `site/shared/versions.py cut 1.1.1`, which changes the version the website shows and leaves the guide as it is. Without it the home page
-  still links the notes of 1.1.0, and `site/check-offline.sh` fails.
+- `git mv docs/releases/v1.2.0.md docs/releases/v1.2.1.md`, and change the version in it. 1.2.0 was never public, so its notes are those of
+  1.2.1, and a sentence says that there is no 1.2.0.
+- `git mv` the changelog for the stores to `<the new code>.txt`, and raise both numbers in `app-android/build.gradle.kts`.
+- `site/shared/versions.py cut 1.2.1`, which changes the version the website shows and leaves the guide as it is. Without it the home page
+  still links the notes of 1.2.0, and `site/check-offline.sh` fails.
 - The other places that step 2 of "Release steps" names, and those that say in which version something came: `docs/ROADMAP.md` and
-  `site/content/docs/roadmap.md` with its copy in `site/versions/v1.1`.
+  `site/content/docs/roadmap.md` with its copy in `site/versions/v1.2`.
 
-Then go on from step 2, with the push. The website goes on naming 1.1.0 until the new tag is pushed: its workflow deploys nothing older than the newest
-tag, so there is no way back for the time between. A bundle of 1.1.0 that Google Play already has is not moved to production: it has another
+Then go on from step 2, with the push. The website goes on naming 1.2.0 until the new tag is pushed: its workflow deploys nothing older than the newest
+tag, so there is no way back for the time between. A bundle of 1.2.0 that Google Play already has is not moved to production: it has another
 version than anything on GitHub. If it was sent there with `--production`, stop it in the Play Console if that still goes; the next version
 takes its place.
 
@@ -526,7 +527,7 @@ stage `publish` names the file, waits for a typed yes that Google Play took it, 
 - **The track** is the internal test. The same bundle is moved to production when "Verify a Play build" and "Check a release on a phone"
   are done.
 - **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared. Turning it off counts for
-  bundles that are uploaded afterwards. "Verify a Play build" says how to see it in an APK. It was on for 1.1.1.
+  bundles that are uploaded afterwards. "Verify a Play build" says how to see it in an APK. It was on for 1.1.1 and off for 1.1.2.
 - **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here. The Console shows the
   SHA-256 of its certificates, up to three. It showed two for poctos, and Google's APK has a third: "The keys of Google Play" says where
   they stand. Look before each release whether they are still the same, and at the APK after each upload ("Verify a Play build").
@@ -538,7 +539,8 @@ from the internal test, and then run `scripts/release.sh publish v1.1.0`.
 
 **1.1.1 went to Google this way,** on 29 December 2026, as a draft on the track `internal`, and was then sent to production as a full release through
 the same service account. Google takes a draft on a track also from an app that never had a reviewed release. It takes a full release on
-production only once the app has had one ("Straight to production").
+production only once the app has had one ("Straight to production"). 1.1.2 was the first that went straight there with `--production`, the
+same day, and Google took it.
 
 If OpenBao has the entry of a service account, the stage `publish` sends the bundle with `fastlane supply`, together with the listing of
 the tag: the texts and pictures of `fastlane/metadata/android` and the changelog named by the version code. All of it is one edit, which
@@ -654,7 +656,7 @@ dexdump <the universal APK of Google> | grep 'Class descriptor.*com/pairip'
 
 No line is right. If there are some, turn the protection off in the Play Console. That changes no bundle that is there already: the next
 one, with the next version code, is built without it. Google's build of 1.1.1 has these classes, so its code cannot be compared with the APK
-on GitHub.
+on GitHub. That of 1.1.2 has none, and its dex files, native libraries and assets are the same as in that APK.
 
 **On a phone** an installation from Google Play is several APKs: the base, one with the libraries of its processor, one with the pictures of its
 screen, and one with texts of its language. Compare all of them together:
@@ -987,7 +989,7 @@ version before kept the clusters, and poctos unlocked with the fingerprint and w
 browser. The QR code of a cluster made with Talos 1.15 was read. A cold start came up 20 times out of 20, in 501 ms at the
 median and 542 ms at the worst. The other steps were not run as a checklist. Not tried on a phone yet: **Open in pock8s**, a
 hardware keyboard, TalkBack, and a mid-range phone of 2024. 0.8.1 runs on that phone and on a real tablet, tried by the
-maintainer, not as this checklist.
+maintainer, not as this checklist. 1.1.2 was looked at on a Samsung tablet: nothing lay under the taskbar.
 
 ## The website
 
@@ -1048,7 +1050,7 @@ refuses to install a lower one over a higher one. One tag has one code, the same
 only once: one that was uploaded is used up, also on a test track and also when GitHub never saw it, so the next try has the next code and,
 if the tag was pushed, a new version. A store may miss a version. So far the code grew by one with each release, while a version name
 can skip a number: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, 1.1.1 has code 15, 1.1.2 has code 16, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, 1.1.1 has code 15, 1.1.2 has code 16, 1.1.3 has code 17, and there was no 0.4.0.
 
 ## CI
 

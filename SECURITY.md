@@ -100,7 +100,8 @@ Which of them you see depends on the version of Android and on the tool: `apksig
 from Google Play and shows none of them is not from this project. Google builds its APKs from the bundle of the same workflow run. The upload
 key signs that bundle on its way to Google and nothing else: no installed app carries it. [docs/RELEASING.md](docs/RELEASING.md), "Verify a
 Play build", says how to read the certificate of an install, and how to compare its code with the APK on GitHub.
-That does not work for 1.1.1: Google added code of its own to that build, its automatic protection. It was switched off before 1.1.2.
+That does not work for 1.1.1: Google added code of its own to that build, its automatic protection. Google's build of
+1.1.2 has none: its code, native libraries and assets are those of the APK on GitHub.
 
 ## Scope
 

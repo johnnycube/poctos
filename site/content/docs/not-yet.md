@@ -30,7 +30,8 @@ Automated tests run before every release. Beside them, this was tried by hand up
   cold start came in half a second (the median of 20 starts).
 - **On throwaway virtual machines with Talos 1.14.8:** 20 reboots and several shutdowns of a worker, sent and followed by
   poctos's own code, but not from the app on a phone.
-- **On a real tablet, by the maintainer, with 0.8.1:** the app as a whole.
+- **On a real tablet, by the maintainer, with 0.8.1:** the app as a whole. With 1.1.2, on a Samsung tablet: nothing lies
+  under the taskbar.
 - **1.0.0 itself:** the minified check on an emulator before the tag; on the maintainer's phone after the release.
 - **On Android emulators:** the import, reading, the lock, TalkBack, large fonts and the tablet layout.
 - **New in 1.1, on an emulator with Android 17 before the release:** the demo cluster from adding it to removing it, with a reboot and a

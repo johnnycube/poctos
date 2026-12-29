@@ -60,7 +60,7 @@ This is about poctos {{< version >}}.
   tablet. What it found is repaired; the repairs were checked by automated tests only, but for two that TalkBack
   read on the emulator of a phone: the line of the demo cluster, and the list of machines.
 - TalkBack has not been tried on a real phone or tablet.
-- A signed release has run on one real phone, and 0.8.1 on a real tablet, by the maintainer.
+- Signed releases have run on one real phone and on a real tablet, by the maintainer.
 
 ## This website
 

@@ -28,8 +28,8 @@ takes a developer's own key only as RSA of 2048 bits or more.
   source, poctos has to be uninstalled, which deletes its vault. There is no export yet, so the talosconfigs are imported again.
 - Whoever installs from Google Play trusts Google to build and sign what was uploaded. The code, the libraries and the
   assets of such an APK can be compared with the release; the manifest and the resources come out of Google's build and cannot be
-  compared byte for byte. This holds only while Google's automatic protection is off; it was on for 1.1.1. For the APK on
-  GitHub nothing changes: everybody can build it and compare it whole.
+  compared byte for byte. This holds only while Google's automatic protection is off; it was on for 1.1.1 and off for
+  1.1.2. For the APK on GitHub nothing changes: everybody can build it and compare it whole.
 - Once Google Play has its certificate, the project publishes its fingerprint beside the release key's and says which source uses
   which. It may be more than one: Google can change its key and may add a second kind of signature. The certificate of the upload
   key is not published, because no installed app carries it.

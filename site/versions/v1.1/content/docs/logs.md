@@ -38,6 +38,10 @@ resize the window, and after an unlock. When no line matches, the log says **No 
 name a host or a secret, so poctos asks the keyboard not to learn what you type there, and not to correct it. That
 is a request: what a keyboard does with it is its own choice, and it may still show suggestions while you type.
 
+On a phone held sideways the on-screen keyboard leaves little height. While it is open, the title and the count make room for the
+filter, the buttons and the end of the newest line. At the largest font sizes no whole line fits beside the filter: swipe up in the
+log to move the filter away. On a narrow phone with the largest text the buttons under the filter are partly under the keyboard.
+
 ## Copy
 
 At a large font size **Copy** moves next to the title, as an icon, and the kind of log leaves the line under the
